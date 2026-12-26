@@ -6,6 +6,16 @@
 
 ---
 
+## 🏆 Key Results & Resume Highlights
+
+- **End-to-End Edge + Cloud Voice AI Robot**: Built an **ESP32-S3** hardware assistant (`16 kHz` I2S mic capture, `24 kHz` I2S speaker playback, `128×64` SSD1306 OLED animated eyes) communicating with a **Python Flask** server (`server.py`) using **Groq Whisper (`whisper-large-v3-turbo`)** STT and **`llama-3.3-70b-versatile`** response generation.
+- **Multilingual Emotion & Parent Reporting**: Integrated a local **multilingual BERT** emotion classifier (`transformers` + `torch`, 7 classes mapped to 6 robot eye/response moods, with `llama-3.3-70b-versatile` fallback), SQLite conversation persistence (`conversations.db`), and automated developmental reports (`/report`, `/api/report`).
+- **Dual-Layer Child Safety System**:
+  - **Real-time Keyword Filter** (`check_response_safety()`): Regex word-boundary filter across `31` unsafe words and `12` profanity terms.
+  - **ML Toxic/Hate Speech Classifier (`safety_detection_model.ipynb`)**: Trained on **165,164** combined samples (**147,509** `safe`, **17,655** `unsafe` from Jigsaw Toxic Comment + Hate Speech datasets) with `20,000`-feature TF-IDF `(1,2)`-grams, achieving **0.9666** 5-fold CV ROC-AUC (Logistic Regression) and **0.9520** Test ROC-AUC (**92% accuracy**, **0.80 `unsafe` recall**, **0.92 weighted F1**) across **63,978** held-out Jigsaw test samples.
+
+---
+
 ## ✨ What It Does
 
 | Feature | Description |
@@ -13,7 +23,7 @@
 | 🎙️ **Voice Input** | Child holds button to speak |
 | 🧠 **Speech Recognition** | Converts audio to text using Whisper (via Groq) |
 | 💬 **AI Response** | Generates child-friendly responses using Llama LLM |
-| 😊 **Emotion Detection** | Detects emotions (happy, sad, angry, scared, etc.) |
+| 😊 **Emotion Detection** | Detects emotions via local multilingual BERT (`transformers` + `torch`) with `llama-3.3-70b-versatile` fallback |
 | 🔊 **Text-to-Speech** | Speaks the response using Edge TTS |
 | 👁️ **Visual Feedback** | OLED eyes display matching emotions |
 | 🛡️ **Safety Detection** | ML-powered toxic/hate speech classifier blocks harmful content |
@@ -41,12 +51,11 @@ An ML-powered toxic/hate speech classifier trained on two real-world datasets:
 
 **Model Architecture — Stacking Classifier:**
 ```
-TF-IDF Vectorizer
+TF-IDF Vectorizer (20,000 features, 1-2 ngrams)
        ↓
 ┌──────────────────────────────┐
 │  Base Classifiers (Level 1)  │
 │  • Logistic Regression       │
-│  • LinearSVC                 │
 │  • Multinomial Naive Bayes   │
 │  • SGD Classifier            │
 └──────────────────────────────┘
@@ -58,6 +67,18 @@ TF-IDF Vectorizer
        ↓
   safe / unsafe prediction
 ```
+
+### Benchmark Results (`safety_detection_model.ipynb`)
+
+Evaluated on **63,978** held-out Jigsaw test samples (`57,735` safe, `6,243` unsafe) after **5-fold Stratified Cross-Validation** on the **165,164**-sample training corpus:
+
+| Model | 5-Fold CV ROC-AUC | Test Accuracy | Test ROC-AUC | `unsafe` Recall | Weighted F1 |
+|---|---|---|---|---|---|
+| **Logistic Regression** *(threshold `0.75`)* | **0.9666** ± 0.0012 | 92% | **0.9520** | 0.80 | 0.92 |
+| **Stacking Classifier** *(LR + NB + SGD)* | — | 92% | **0.9520** | 0.80 | 0.92 |
+| **Multinomial Naive Bayes** | 0.9489 ± 0.0015 | **93%** | 0.9343 | 0.58 | **0.93** |
+| **LinearSVC (SVM)** | 0.9572 ± 0.0018 | 88% | 0.9464 | **0.88** | 0.89 |
+| **SGD Classifier** | 0.9526 ± 0.0010 | 87% | 0.9366 | 0.85 | 0.89 |
 
 **To train and use the safety model:**
 ```bash
